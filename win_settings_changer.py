@@ -201,12 +201,53 @@ def is_admin():
 def run_as_admin():
     """Re-run the script with administrator privileges."""
     if sys.platform == 'win32':
+        # Re-launch the script with admin rights
         ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, " ".join(sys.argv), None, 1)
 
+def check_and_install_dependencies():
+    """Checks for ttkbootstrap, installs it if missing, and restarts the script."""
+    try:
+        import ttkbootstrap
+        return True
+    except ImportError:
+        # Hide the root window while installing
+        root = tk.Tk()
+        root.withdraw()
+
+        user_choice = messagebox.askyesno(
+            "Dependency Missing",
+            "The required 'ttkbootstrap' library is not installed.\n\nDo you want to install it now?"
+        )
+
+        if user_choice:
+            try:
+                messagebox.showinfo("Installation", "Installing 'ttkbootstrap'... Please wait.", parent=root)
+                # Use pip to install the package
+                subprocess.check_call([sys.executable, "-m", "pip", "install", "ttkbootstrap"])
+
+                # Ask to restart the script
+                messagebox.showinfo("Installation Complete", "The library has been installed. The application will now restart.", parent=root)
+
+                # Restart the script
+                os.execv(sys.executable, ['python'] + sys.argv)
+
+            except subprocess.CalledProcessError:
+                messagebox.showerror("Installation Failed", "Could not install 'ttkbootstrap'. Please install it manually using 'pip install ttkbootstrap'.", parent=root)
+                return False
+            finally:
+                root.destroy()
+
+        return False # Exit if user says no or if installation fails
+
 if __name__ == "__main__":
+    # First, check for dependencies. This doesn't require admin.
+    if not check_and_install_dependencies():
+        sys.exit() # Exit if dependencies are not met
+
+    # Second, check for admin rights.
     if not is_admin():
-        messagebox.showinfo("Admin Rights Required", "This application needs administrator privileges to change system settings. Relaunching as admin...")
         run_as_admin()
     else:
+        # If we have dependencies and admin rights, run the app.
         app = WinSettingsChanger()
         app.mainloop()
