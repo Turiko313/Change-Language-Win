@@ -6,6 +6,8 @@ import ctypes
 import sys
 import os
 import json
+import threading
+from tkinter.constants import ANCHOR
 
 class WinSettingsChanger(tb.Window):
     def __init__(self):
@@ -94,13 +96,22 @@ class WinSettingsChanger(tb.Window):
         tb.Checkbutton(adv_frame, text="Copy settings to Welcome screen and system accounts", variable=self.copy_welcome).pack(anchor="w")
         tb.Checkbutton(adv_frame, text="Copy settings to new user accounts", variable=self.copy_new_user).pack(anchor="w")
 
-        # --- Apply Button ---
-        self.apply_button = tb.Button(main_frame, text="Apply Settings", command=self.apply_settings, bootstyle="primary")
-        self.apply_button.grid(row=10, column=0, columnspan=2, pady=10)
+        # --- Final Options ---
+        final_opts_frame = tb.Frame(main_frame)
+        final_opts_frame.grid(row=10, column=0, columnspan=2, pady=10, sticky="ew")
 
-        # --- Status Area ---
+        self.shutdown_var = tk.BooleanVar()
+        tb.Checkbutton(final_opts_frame, text="Shutdown PC after applying settings", variable=self.shutdown_var).pack(side="left")
+
+        self.apply_button = tb.Button(final_opts_frame, text="Apply Settings", command=self.apply_settings, bootstyle="primary")
+        self.apply_button.pack(side="right")
+
+        # --- Progress Bar and Status ---
+        self.progress = tb.Progressbar(main_frame, mode='indeterminate')
+        self.progress.grid(row=11, column=0, columnspan=2, sticky="ew", pady=5)
+
         self.status_label = tb.Label(main_frame, text="Ready. Requires Administrator rights.", wraplength=550, justify=tk.LEFT)
-        self.status_label.grid(row=11, column=0, columnspan=2, pady=10, sticky="w")
+        self.status_label.grid(row=12, column=0, columnspan=2, pady=10, sticky="w")
 
     def run_powershell(self, command):
         """Executes a PowerShell command and returns the output, ensuring UTF-8 encoding."""
@@ -399,134 +410,147 @@ class WinSettingsChanger(tb.Window):
         }
 
     def apply_settings(self):
-        """The main function to apply all selected settings."""
-        self.update_status("Applying settings...")
-        commands = []
+        """Starts the settings application process in a background thread."""
+        self.apply_button.config(state="disabled")
+        self.progress.start()
+        self.update_status("Applying settings... Please wait, this could take a while... 🙂")
 
-        # 1. Set Language
-        selected_lang_str = self.lang_combo.get()
-        if selected_lang_str:
-            is_installed = "(installed)" in selected_lang_str
-            clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
+        thread = threading.Thread(target=self._threaded_apply_settings)
+        thread.daemon = True
+        thread.start()
 
-            if clean_display_name in self.languages:
-                lang_code = self.languages[clean_display_name]
+    def _threaded_apply_settings(self):
+        """The actual settings logic that runs in a background thread."""
+        try:
+            # This list will hold commands that are safe to run together.
+            commands = []
 
-                if not is_installed:
-                    self.update_status(f"Installing language: {clean_display_name}... This may take several minutes.")
-                    exclude_flag = "" if self.install_optional_features.get() else "-ExcludeFeatures"
-                    install_command = f"Install-Language {lang_code} {exclude_flag}"
-                    install_output = self.run_powershell(install_command)
-                    if install_output is None:
-                        messagebox.showerror("Error", f"Failed to install language pack: {lang_code}")
-                        return # Stop processing
-                    self.update_status(f"Successfully installed {clean_display_name}.")
+            # --- Language Installation (if needed) ---
+            selected_lang_str = self.lang_combo.get()
+            if selected_lang_str:
+                is_installed = "(installed)" in selected_lang_str
+                clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
 
-                commands.append(f"Set-WinUILanguageOverride -Language '{lang_code}'")
+                if clean_display_name in self.languages:
+                    lang_code = self.languages[clean_display_name]
 
-        # 2. Set Time Zone
-        selected_tz_display_name = self.tz_combo.get()
-        if selected_tz_display_name and selected_tz_display_name in self.timezones:
-            tz_id = self.timezones[selected_tz_display_name]
-            commands.append(f"Set-TimeZone -Id '{tz_id}'")
+                    if not is_installed:
+                        self.after(0, self.update_status, f"Installing language: {clean_display_name}... This may take several minutes.")
+                        exclude_flag = "" if self.install_optional_features.get() else "-ExcludeFeatures"
+                        install_command = f"Install-Language {lang_code} {exclude_flag}"
+                        install_output = self.run_powershell(install_command)
+                        if install_output is None:
+                            self.after(0, messagebox.showerror, "Error", f"Failed to install language pack: {lang_code}")
+                            self.after(0, self._finalize_ui, False)
+                            return
+                        self.after(0, self.update_status, f"Successfully installed {clean_display_name}.")
 
-        # 3. Set Regional Format (Culture)
-        selected_format = self.format_combo.get()
-        if selected_format:
-            commands.append(f"Set-Culture '{selected_format}'")
+                    commands.append(f"Set-WinUILanguageOverride -Language '{lang_code}'")
 
-        # 4. Set Region (System Locale) - This requires a restart
-        selected_region = self.region_combo.get()
-        if selected_region:
-            commands.append(f"Set-WinSystemLocale '{selected_region}'")
+            # --- Keyboard Settings ---
+            selected_keyboard_name = self.keyboard_combo.get()
+            if selected_lang_str and selected_keyboard_name:
+                clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
+                lang_code = self.languages.get(clean_display_name)
+                keyboard_id = self.keyboards.get(selected_keyboard_name)
 
-        # --- Keyboard Settings ---
-        selected_keyboard_name = self.keyboard_combo.get()
-        if selected_lang_str and selected_keyboard_name:
-            clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
-            lang_code = self.languages.get(clean_display_name)
-            keyboard_id = self.keyboards.get(selected_keyboard_name)
-
-            if lang_code and keyboard_id:
-                # This is a complex operation, so we build a small script.
-                # It gets the current list, finds the language, clears its keyboards,
-                # adds the new one, and then sets the whole list back.
-                # This ensures the new keyboard is the default.
-                keyboard_script = f"""
-                    $list = Get-WinUserLanguageList
-                    $lang = $list | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }}
-                    if ($lang) {{
-                        $newKeyboard = '{lang_code}:{keyboard_id}'
-                        # To make it the default, we clear and add it first.
-                        $currentKeyboards = $lang.InputMethods
-                        $newKeyboardList = New-Object System.Collections.Generic.List[string]
-                        $newKeyboardList.Add($newKeyboard)
-                        foreach ($kb in $currentKeyboards) {{
-                            if ($kb.Id -ne $newKeyboard) {{
-                                $newKeyboardList.Add($kb.Id)
-                            }}
+                if lang_code and keyboard_id:
+                    keyboard_script = f"""
+                        $list = Get-WinUserLanguageList;
+                        $lang = $list | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }};
+                        if ($lang) {{
+                            $newKeyboard = '{lang_code}:{keyboard_id}';
+                            $currentKeyboards = $lang.InputMethods;
+                            $newKeyboardList = New-Object System.Collections.Generic.List[string];
+                            $newKeyboardList.Add($newKeyboard);
+                            foreach ($kb in $currentKeyboards) {{ if ($kb.Id -ne $newKeyboard) {{ $newKeyboardList.Add($kb.Id) }} }};
+                            $lang.InputMethods.Clear();
+                            $newKeyboardList | ForEach-Object {{ $lang.InputMethods.Add($_) }};
+                            Set-WinUserLanguageList -LanguageList $list -Force;
                         }}
-                        $lang.InputMethods.Clear()
-                        $newKeyboardList | ForEach-Object {{ $lang.InputMethods.Add($_) }}
-                        Set-WinUserLanguageList -LanguageList $list -Force
-                    }}
-                """
-                self.update_status(f"Setting keyboard for {lang_code}...")
-                output = self.run_powershell(keyboard_script)
-                if output is None:
-                    messagebox.showerror("Error", "Failed to set keyboard layout.")
+                    """
+                    self.after(0, self.update_status, f"Setting keyboard for {lang_code}...")
+                    output = self.run_powershell(keyboard_script)
+                    if output is None:
+                        self.after(0, messagebox.showerror, "Error", "Failed to set keyboard layout.")
+                        self.after(0, self._finalize_ui, False)
+                        return
+
+            # --- Other Settings ---
+            selected_tz_display_name = self.tz_combo.get()
+            if selected_tz_display_name and selected_tz_display_name in self.timezones:
+                tz_id = self.timezones[selected_tz_display_name]
+                commands.append(f"Set-TimeZone -Id '{tz_id}'")
+
+            selected_format = self.format_combo.get()
+            if selected_format:
+                commands.append(f"Set-Culture '{selected_format}'")
+
+            selected_region = self.region_combo.get()
+            if selected_region:
+                commands.append(f"Set-WinSystemLocale '{selected_region}'")
+
+            dt_reg_path = "'HKCU:\\Control Panel\\International'"
+            short_date = self.short_date_combo.get()
+            if short_date:
+                commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortDate -Value '{short_date}'")
+
+            short_time = self.short_time_combo.get()
+            if short_time:
+                commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortTime -Value '{short_time}'")
+
+            first_day = self.first_day_combo.get()
+            if first_day:
+                day_map = {"Monday": "0", "Tuesday": "1", "Wednesday": "2", "Thursday": "3", "Friday": "4", "Saturday": "5", "Sunday": "6"}
+                if first_day in day_map:
+                    commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name iFirstDayOfWeek -Value '{day_map[first_day]}'")
+
+            selected_theme = self.theme_combo.get()
+            if selected_theme:
+                theme_value = 1 if selected_theme == "Light" else 0
+                theme_path = "'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'"
+                commands.insert(0, f"if (!(Test-Path {theme_path})) {{ New-Item -Path {theme_path} -Force }}")
+                commands.append(f"Set-ItemProperty -Path {theme_path} -Name AppsUseLightTheme -Value {theme_value}")
+                commands.append(f"Set-ItemProperty -Path {theme_path} -Name SystemUsesLightTheme -Value {theme_value}")
+
+            # Execute all collected commands
+            for command in commands:
+                self.after(0, self.update_status, f"Executing: {command.split(' ')[0]}...")
+                output = self.run_powershell(command)
+                if output is None and "New-Item" not in command:
+                    self.after(0, messagebox.showerror, "Error", f"Failed to execute: {command}")
+                    self.after(0, self._finalize_ui, False)
                     return
 
-        # --- Date & Time Format Settings ---
-        dt_reg_path = "'HKCU:\\Control Panel\\International'"
+            # --- Advanced Copy Settings ---
+            if self.copy_welcome.get() or self.copy_new_user.get():
+                copy_command = f"Copy-UserInternationalSettingsToSystem -WelcomeScreen ${self.copy_welcome.get()} -NewUser ${self.copy_new_user.get()}"
+                self.after(0, self.update_status, "Applying settings to system accounts...")
+                output = self.run_powershell(copy_command)
+                if output is None:
+                    self.after(0, messagebox.showerror, "Error", "Failed to copy settings. This requires admin rights.")
+                    self.after(0, self._finalize_ui, False)
+                    return
 
-        short_date = self.short_date_combo.get()
-        if short_date:
-            commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortDate -Value '{short_date}'")
+            # --- Final Success ---
+            self.after(0, self._finalize_ui, True)
 
-        short_time = self.short_time_combo.get()
-        if short_time:
-            commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortTime -Value '{short_time}'")
+        except Exception as e:
+            self.after(0, messagebox.showerror, "An unexpected error occurred", str(e))
+            self.after(0, self._finalize_ui, False)
 
-        first_day = self.first_day_combo.get()
-        if first_day:
-            day_map = {"Monday": "0", "Tuesday": "1", "Wednesday": "2", "Thursday": "3", "Friday": "4", "Saturday": "5", "Sunday": "6"}
-            if first_day in day_map:
-                commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name iFirstDayOfWeek -Value '{day_map[first_day]}'")
-
-        # --- Theme Settings ---
-        selected_theme = self.theme_combo.get()
-        if selected_theme:
-            theme_value = 1 if selected_theme == "Light" else 0
-            theme_path = "'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'"
-            # Ensure the registry path exists before trying to set properties
-            commands.insert(0, f"if (!(Test-Path {theme_path})) {{ New-Item -Path {theme_path} -Force }}")
-            commands.append(f"Set-ItemProperty -Path {theme_path} -Name AppsUseLightTheme -Value {theme_value}")
-            commands.append(f"Set-ItemProperty -Path {theme_path} -Name SystemUsesLightTheme -Value {theme_value}")
-
-        # Execute other commands
-        for command in commands:
-            self.update_status(f"Executing: {command}")
-            output = self.run_powershell(command)
-            if output is None: # An error occurred
-                # Don't show an error for the Test-Path/New-Item command if it fails, it's just a precaution
-                if "New-Item" not in command:
-                    messagebox.showerror("Error", f"Failed to execute: {command}")
-                    return # Stop processing
-
-        # 5. Copy settings if checked
-        copy_welcome_val = self.copy_welcome.get()
-        copy_new_user_val = self.copy_new_user.get()
-        if copy_welcome_val or copy_new_user_val:
-            copy_command = f"Copy-UserInternationalSettingsToSystem -WelcomeScreen ${copy_welcome_val} -NewUser ${copy_new_user_val}"
-            self.update_status(f"Executing: {copy_command}")
-            output = self.run_powershell(copy_command)
-            if output is None:
-                messagebox.showerror("Error", f"Failed to execute copy command. This requires admin rights.")
-                return
-
-        self.update_status("Settings applied successfully! A restart is required for all changes to take effect.")
-        messagebox.showinfo("Success", "Settings applied successfully!\nA restart is required for all changes to take effect.")
+    def _finalize_ui(self, success):
+        """Called from the background thread to update the UI when done."""
+        self.progress.stop()
+        self.apply_button.config(state="normal")
+        if success:
+            self.update_status("Settings applied successfully! A restart is required for all changes to take effect.")
+            messagebox.showinfo("Success", "Settings applied successfully!\nA restart is required for all changes to take effect.")
+            if self.shutdown_var.get():
+                self.update_status("Shutting down now...")
+                os.system("shutdown /s /t 1")
+        else:
+            self.update_status("An error occurred. Please check messages.")
 
     def update_status(self, message):
         self.status_label.config(text=message)
