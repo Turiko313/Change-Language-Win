@@ -5,6 +5,7 @@ import subprocess
 import ctypes
 import sys
 import os
+import json
 
 class WinSettingsChanger(tb.Window):
     def __init__(self):
@@ -14,8 +15,8 @@ class WinSettingsChanger(tb.Window):
         self.resizable(False, False)
 
         # This will hold the data for our dropdowns
-        self.languages = []
-        self.timezones = []
+        self.languages = {} # From DisplayName to language code
+        self.timezones = {} # From DisplayName to ID
         self.regions = self.get_common_cultures()
         self.formats = self.get_common_cultures()
 
@@ -84,29 +85,66 @@ class WinSettingsChanger(tb.Window):
     def populate_dropdowns(self):
         """Populate the dropdowns with data from PowerShell."""
         # Get Languages
-        lang_output = self.run_powershell("Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + ' (' + $_.EnglishName + ')' }")
-        if lang_output:
-            self.languages = lang_output.splitlines()
-            self.lang_combo['values'] = self.languages
-            # Try to set current language
-            current_lang_tag = self.run_powershell("(Get-WinUILanguageOverride).Value")
-            if not current_lang_tag:
-                 current_lang_tag = self.run_powershell("(Get-Culture).Name")
+        self.update_status("Loading language list...")
+        installed_lang_output = self.run_powershell("Get-WinUserLanguageList | Select-Object -Property LanguageTag, EnglishName | ConvertTo-Json")
+        installed_languages = {}
+        if installed_lang_output:
+            try:
+                installed_data = json.loads(installed_lang_output)
+                if not isinstance(installed_data, list):
+                    installed_data = [installed_data]
+                installed_languages = {item['LanguageTag']: item['EnglishName'] for item in installed_data}
+            except json.JSONDecodeError:
+                self.update_status("Error: Could not parse installed languages.")
 
-            for lang in self.languages:
-                if lang.startswith(current_lang_tag):
-                    self.lang_combo.set(lang)
-                    break
+        all_available_languages = self.get_available_languages()
+        combined_lang_list = []
+        for display_name, code in all_available_languages.items():
+            self.languages[display_name] = code
+            if code in installed_languages:
+                combined_lang_list.append(f"{display_name} (installed)")
+            else:
+                combined_lang_list.append(display_name)
+
+        self.lang_combo['values'] = sorted(combined_lang_list)
+
+        # Try to set current language
+        current_lang_tag = self.run_powershell("(Get-WinUILanguageOverride).Value")
+        if not current_lang_tag:
+                current_lang_tag = self.run_powershell("(Get-Culture).Name")
+
+        for display_name, code in self.languages.items():
+            if code == current_lang_tag:
+                # Find the corresponding entry in the combobox list (might have "(installed)")
+                if f"{display_name} (installed)" in self.lang_combo['values']:
+                    self.lang_combo.set(f"{display_name} (installed)")
+                elif display_name in self.lang_combo['values']:
+                    self.lang_combo.set(display_name)
+                break
+        self.update_status("Ready.")
 
         # Get Timezones
-        tz_output = self.run_powershell("Get-TimeZone -ListAvailable | ForEach-Object { $_.Id }")
+        tz_command = "Get-TimeZone -ListAvailable | Select-Object -Property Id, DisplayName | ConvertTo-Json"
+        tz_output = self.run_powershell(tz_command)
         if tz_output:
-            self.timezones = tz_output.splitlines()
-            self.tz_combo['values'] = self.timezones
-            # Set current timezone
-            current_tz = self.run_powershell("(Get-TimeZone).Id")
-            if current_tz in self.timezones:
-                self.tz_combo.set(current_tz)
+            try:
+                tz_data = json.loads(tz_output)
+                # If only one timezone is returned, it's not a list
+                if not isinstance(tz_data, list):
+                    tz_data = [tz_data]
+
+                self.timezones = {tz['DisplayName']: tz['Id'] for tz in tz_data}
+                sorted_tz_names = sorted(self.timezones.keys())
+                self.tz_combo['values'] = sorted_tz_names
+
+                # Set current timezone
+                current_tz_id = self.run_powershell("(Get-TimeZone).Id")
+                for display_name, tz_id in self.timezones.items():
+                    if tz_id == current_tz_id:
+                        self.tz_combo.set(display_name)
+                        break
+            except json.JSONDecodeError:
+                self.update_status("Error: Could not parse timezone data.")
 
         # Populate Region and Format dropdowns
         self.region_combo['values'] = self.regions
@@ -139,21 +177,89 @@ class WinSettingsChanger(tb.Window):
             "tr-TR", "uk-UA", "ur-PK", "vi-VN", "zh-CN", "zh-TW"
         ]
 
+    def get_available_languages(self):
+        """Returns a dictionary of all available language packs.
+        Data parsed from Microsoft's documentation page."""
+        return {
+            "Arabic (Saudi Arabia)": "ar-SA", "Basque (Basque)": "eu-ES",
+            "Bulgarian (Bulgaria)": "bg-BG", "Catalan (Catalan)": "ca-ES",
+            "Chinese (Simplified, China)": "zh-CN", "Chinese (Traditional, Taiwan)": "zh-TW",
+            "Croatian (Croatia)": "hr-HR", "Czech (Czech Republic)": "cs-CZ",
+            "Danish (Denmark)": "da-DK", "Dutch (Netherlands)": "nl-NL",
+            "English (United States)": "en-US", "English (United Kingdom)": "en-GB",
+            "Estonian (Estonia)": "et-EE", "Finnish (Finland)": "fi-FI",
+            "French (Canada)": "fr-CA", "French (France)": "fr-FR",
+            "Galician (Galician)": "gl-ES", "German (Germany)": "de-DE",
+            "Greek (Greece)": "el-GR", "Hebrew (Israel)": "he-IL",
+            "Hungarian (Hungary)": "hu-HU", "Indonesian (Indonesia)": "id-ID",
+            "Italian (Italy)": "it-IT", "Japanese (Japan)": "ja-JP",
+            "Korean (Korea)": "ko-KR", "Latvian (Latvia)": "lv-LV",
+            "Lithuanian (Lithuania)": "lt-LT", "Norwegian, Bokmål (Norway)": "nb-NO",
+            "Polish (Poland)": "pl-PL", "Portuguese (Brazil)": "pt-BR",
+            "Portuguese (Portugal)": "pt-PT", "Romanian (Romania)": "ro-RO",
+            "Russian (Russia)": "ru-RU", "Serbian (Latin, Serbia)": "sr-Latn-RS",
+            "Slovak (Slovakia)": "sk-SK", "Slovenian (Slovenia)": "sl-SI",
+            "Spanish (Mexico)": "es-MX", "Spanish (Spain, International Sort)": "es-ES",
+            "Swedish (Sweden)": "sv-SE", "Thai (Thailand)": "th-TH",
+            "Turkish (Turkey)": "tr-TR", "Ukrainian (Ukraine)": "uk-UA",
+            "Vietnamese (Vietnam)": "vi-VN", "Afrikaans (South Africa)": "af-ZA",
+            "Albanian (Albania)": "sq-AL", "Amharic (Ethiopia)": "am-ET",
+            "Armenian (Armenia)": "hy-AM", "Assamese (India)": "as-IN",
+            "Azerbaijani (Latin, Azerbaijan)": "az-Latn-AZ", "Bangla (India)": "bn-IN",
+            "Belarusian (Belarus)": "be-BY", "Bosnian (Latin, Bosnia and Herzegovina)": "bs-Latn-BA",
+            "Cherokee (Cherokee)": "chr-Cher-US", "Filipino (Philippines)": "fil-PH",
+            "Georgian (Georgia)": "ka-GE", "Gujarati (India)": "gu-IN",
+            "Hindi (India)": "hi-IN", "Icelandic (Iceland)": "is-IS",
+            "Irish (Ireland)": "ga-IE", "Kannada (India)": "kn-IN",
+            "Kazakh (Kazakhstan)": "kk-KZ", "Khmer (Cambodia)": "km-KH",
+            "Konkani (India)": "kok-IN", "Lao (Laos)": "lo-LA",
+            "Luxembourgish (Luxembourg)": "lb-LU", "Macedonian (North Macedonia)": "mk-MK",
+            "Malay (Malaysia)": "ms-MY", "Malayalam (India)": "ml-IN",
+            "Maltese (Malta)": "mt-MT", "Maori (New Zealand)": "mi-NZ",
+            "Marathi (India)": "mr-IN", "Mongolian (Cyrillic, Mongolia)": "mn-MN",
+            "Nepali (Nepal)": "ne-NP", "Norwegian Nynorsk (Norway)": "nn-NO",
+            "Odia (India)": "or-IN", "Persian (Iran)": "fa-IR",
+            "Punjabi (India)": "pa-IN", "Quechua (Peru)": "quz-PE",
+            "Scottish Gaelic (United Kingdom)": "gd-GB", "Serbian (Cyrillic, Bosnia and Herzegovina)": "sr-Cyrl-BA",
+            "Serbian (Cyrillic, Serbia)": "sr-Cyrl-RS", "Sindhi (Arabic, Pakistan)": "sd-Arab-PK",
+            "Sinhala (Sri Lanka)": "si-LK", "Tajik (Cyrillic, Tajikistan)": "tg-Cyrl-TJ",
+            "Tamil (India)": "ta-IN", "Tatar (Russia)": "tt-RU",
+            "Telugu (India)": "te-IN", "Turkmen (Turkmenistan)": "tk-TM",
+            "Urdu (Pakistan)": "ur-PK", "Uyghur (People's Republic of China)": "ug-CN",
+            "Uzbek (Latin, Uzbekistan)": "uz-Latn-UZ", "Valencian (Spain)": "ca-ES-valencia",
+            "Welsh (United Kingdom)": "cy-GB"
+        }
+
     def apply_settings(self):
         """The main function to apply all selected settings."""
         self.update_status("Applying settings...")
         commands = []
 
         # 1. Set Language
-        selected_lang_full = self.lang_combo.get()
-        if selected_lang_full:
-            lang_code = selected_lang_full.split(" ")[0]
-            commands.append(f"Set-WinUILanguageOverride -Language '{lang_code}'")
+        selected_lang_str = self.lang_combo.get()
+        if selected_lang_str:
+            is_installed = "(installed)" in selected_lang_str
+            clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
+
+            if clean_display_name in self.languages:
+                lang_code = self.languages[clean_display_name]
+
+                if not is_installed:
+                    self.update_status(f"Installing language: {clean_display_name}... This may take several minutes.")
+                    install_command = f"Install-Language {lang_code}"
+                    install_output = self.run_powershell(install_command)
+                    if install_output is None:
+                        messagebox.showerror("Error", f"Failed to install language pack: {lang_code}")
+                        return # Stop processing
+                    self.update_status(f"Successfully installed {clean_display_name}.")
+
+                commands.append(f"Set-WinUILanguageOverride -Language '{lang_code}'")
 
         # 2. Set Time Zone
-        selected_tz = self.tz_combo.get()
-        if selected_tz:
-            commands.append(f"Set-TimeZone -Id '{selected_tz}'")
+        selected_tz_display_name = self.tz_combo.get()
+        if selected_tz_display_name and selected_tz_display_name in self.timezones:
+            tz_id = self.timezones[selected_tz_display_name]
+            commands.append(f"Set-TimeZone -Id '{tz_id}'")
 
         # 3. Set Regional Format (Culture)
         selected_format = self.format_combo.get()
@@ -225,11 +331,9 @@ def check_and_install_dependencies():
                 # Use pip to install the package
                 subprocess.check_call([sys.executable, "-m", "pip", "install", "ttkbootstrap"])
 
-                # Ask to restart the script
-                messagebox.showinfo("Installation Complete", "The library has been installed. The application will now restart.", parent=root)
-
-                # Restart the script
-                os.execv(sys.executable, ['python'] + sys.argv)
+                # Inform the user and exit
+                messagebox.showinfo("Installation Complete", "The library has been installed. Please run the script again.", parent=root)
+                sys.exit(0) # Exit cleanly
 
             except subprocess.CalledProcessError:
                 messagebox.showerror("Installation Failed", "Could not install 'ttkbootstrap'. Please install it manually using 'pip install ttkbootstrap'.", parent=root)
