@@ -11,8 +11,8 @@ class WinSettingsChanger(tb.Window):
     def __init__(self):
         super().__init__(themename="flatly")
         self.title("Windows Settings Changer")
-        self.geometry("600x500")
-        self.resizable(False, False)
+        self.geometry("600x750")
+        self.resizable(False, True)
 
         # This will hold the data for our dropdowns
         self.languages = {} # From DisplayName to language code
@@ -233,6 +233,9 @@ class WinSettingsChanger(tb.Window):
 
     def update_keyboard_dropdown(self, event=None):
         """Populate the keyboard dropdown based on the selected language."""
+        self.keyboard_combo.set('')
+        self.keyboard_combo['values'] = []
+
         selected_lang_str = self.lang_combo.get()
         if not selected_lang_str:
             return
@@ -244,7 +247,6 @@ class WinSettingsChanger(tb.Window):
         lang_code = self.languages[clean_display_name]
         self.update_status(f"Loading keyboards for {lang_code}...")
 
-        # Get all possible keyboard layouts from the registry
         all_keyboards_cmd = 'Get-ChildItem "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts" | ForEach-Object { $key = $_; $name = $key.GetValue("Layout Text"); $id = $key.Name.Split("\\")[-1]; @{ID=$id; Name=$name} } | ConvertTo-Json'
         all_keyboards_output = self.run_powershell(all_keyboards_cmd)
         all_keyboards = {}
@@ -253,14 +255,22 @@ class WinSettingsChanger(tb.Window):
                 k_data = json.loads(all_keyboards_output)
                 if not isinstance(k_data, list):
                     k_data = [k_data]
-                all_keyboards = {item['Name']: item['ID'] for item in k_data}
+                # Filter out any entries that didn't have a name
+                all_keyboards = {item['Name']: item['ID'] for item in k_data if item.get('Name')}
             except json.JSONDecodeError:
                 self.update_status("Error: Could not parse keyboard layouts.")
 
-        self.keyboards = all_keyboards
-        self.keyboard_combo['values'] = sorted(self.keyboards.keys())
+        if not all_keyboards:
+            self.update_status(f"Error: Could not load any keyboard layouts from the registry.")
+            return
 
-        # Get currently installed keyboards for the selected language to set the default
+        self.keyboards = all_keyboards
+        sorted_keyboard_names = sorted(self.keyboards.keys())
+        self.keyboard_combo['values'] = sorted_keyboard_names
+
+        # Flag to see if we found a default
+        default_found = False
+
         installed_keyboards_cmd = f"$lang = Get-WinUserLanguageList | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }}; if ($lang) {{ $lang.InputMethods | ForEach-Object {{ $_.Id }} | ConvertTo-Json }}"
         installed_keyboards_output = self.run_powershell(installed_keyboards_cmd)
 
@@ -270,18 +280,19 @@ class WinSettingsChanger(tb.Window):
                 if not isinstance(installed_ids, list):
                     installed_ids = [installed_ids]
 
-                # The first keyboard in the list is the default
-                default_keyboard_id = installed_ids[0].split(":")[-1] # Format is lang:keyboard_id
-
-                for name, k_id in self.keyboards.items():
-                    if k_id.lower() == default_keyboard_id.lower():
-                        self.keyboard_combo.set(name)
-                        break
+                if installed_ids:
+                    default_keyboard_id = installed_ids[0].split(":")[-1]
+                    for name, k_id in self.keyboards.items():
+                        if k_id.lower() == default_keyboard_id.lower():
+                            self.keyboard_combo.set(name)
+                            default_found = True
+                            break
             except (json.JSONDecodeError, IndexError):
-                # If parsing fails or list is empty, just clear selection
-                self.keyboard_combo.set("")
-        else:
-            self.keyboard_combo.set("")
+                pass # Ignore errors here, we will set a default below if not found
+
+        # If we still haven't set a default, but we have keyboards, set to the first one
+        if not default_found and sorted_keyboard_names:
+            self.keyboard_combo.set(sorted_keyboard_names[0])
 
         self.update_status("Ready.")
 
