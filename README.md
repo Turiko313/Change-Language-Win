@@ -1,93 +1,100 @@
 # Windows Settings Changer
 
-A Python application to quickly change language, time zone, and regional settings on Windows 11.
+A powerful Python application to quickly configure and customize a wide range of settings on Windows 11. This tool is designed to streamline the setup of a new Windows installation by providing a single interface for common changes.
+
+The application is distributed as a standalone `.exe` file created with PyInstaller, so **no Python installation is required** on the target machine.
+
+---
 
 ## Features
 
-- Change Display Language
-- Change Time Zone
-- Change Region (System Locale)
-- Change Regional Format (Culture)
-- Apply settings to Welcome Screen and New User accounts
-- Automatic installation of required libraries.
+- **Language Management:**
+  - Change the Windows Display Language.
+  - View all available language packs for your version of Windows.
+  - Install new language packs directly from the application.
+  - Option to install or exclude optional language features (like Speech and Handwriting).
+- **Keyboard Layouts:**
+  - View and set the default keyboard layout for any installed language.
+- **Regional Settings:**
+  - Change the system's Time Zone.
+  - Change the system's Region (System Locale).
+  - Change the user's Regional Format (Culture).
+- **Appearance:**
+  - Switch between Windows Light and Dark themes for both apps and the system.
+- **Format Customization:**
+  - Customize the short date format (e.g., `yyyy-MM-dd`, `dd/MM/yyyy`).
+  - Customize the short time format (12-hour vs. 24-hour).
+  - Set the first day of the week (Sunday, Monday, etc.).
+- **Advanced:**
+  - Option to copy all selected settings to the Welcome Screen, System Accounts, and/or New User Accounts.
 
-## Requirements
+## How to Use
 
-- Windows 11
-- Python 3.x
-- Administrator privileges to run the script.
+This project is designed to be built into a standalone executable (`.exe`).
 
-## How to Run
+### Step 1: Build the Application
 
-### Automatic Method (Recommended)
+1.  Make sure you have Python installed on your development machine.
+2.  Download all the files from this repository (`win_settings_changer.py`, `build.bat`, etc.).
+3.  Double-click the **`build.bat`** script.
+4.  This script will automatically install the necessary Python libraries (`pyinstaller`, `ttkbootstrap`) and then use PyInstaller to compile the application.
+5.  When it's finished, you will find the final executable in a new `dist` folder: `dist\Windows Settings Changer.exe`.
 
-1.  Download the `win_settings_changer.py` script.
-2.  Right-click on the file and select **"Run as administrator"**.
-3.  If the required `ttkbootstrap` library is not installed, the script will ask for your permission to install it. Click "Yes".
-4.  The script will then install the library and restart itself. The main application window will appear.
+### Step 2: Run the Application
 
-### Manual Installation
+1.  Navigate to the directory containing the project files.
+2.  Double-click the **`run.bat`** script.
+3.  This launcher will request administrator privileges (which are required to change system settings) and then start the `Windows Settings Changer.exe` application.
+4.  Use the interface to select your desired settings and click "Apply Settings". A restart is required for some changes to take full effect.
 
-If the automatic installation fails, you can follow these steps:
-
-1.  **Install Python:** If you don't have it, download and install Python from [python.org](https://www.python.org/downloads/). Make sure to check **"Add Python to PATH"** during installation.
-2.  **Open a Command Prompt as Administrator:**
-    *   Click the Start menu.
-    *   Type `cmd`.
-    *   Right-click on "Command Prompt" and select **"Run as administrator"**.
-3.  **Install the required library:** In the administrator command prompt, type the following command and press Enter:
-    ```
-    pip install ttkbootstrap
-    ```
-4.  **Run the script:** In the same administrator command prompt, navigate to the directory where you saved `win_settings_changer.py` and run it using:
-    ```
-    python win_settings_changer.py
-    ```
-
+---
 ---
 
 # Changeur de Paramètres Windows
 
-Une application Python pour changer rapidement la langue, le fuseau horaire et les paramètres régionaux sur Windows 11.
+Une puissante application Python pour configurer et personnaliser rapidement un large éventail de paramètres sur Windows 11. Cet outil est conçu pour rationaliser la configuration d'une nouvelle installation de Windows en fournissant une interface unique pour les modifications courantes.
+
+L'application est distribuée sous la forme d'un fichier `.exe` autonome créé avec PyInstaller, donc **aucune installation de Python n'est requise** sur la machine cible.
+
+---
 
 ## Fonctionnalités
 
-- Changer la langue d'affichage
-- Changer le fuseau horaire
-- Changer la région (Paramètres régionaux du système)
-- Changer le format régional (Culture)
-- Appliquer les paramètres à l'écran d'accueil et aux nouveaux comptes utilisateurs
-- Installation automatique des bibliothèques requises.
+- **Gestion de la Langue :**
+  - Changer la langue d'affichage de Windows.
+  - Afficher tous les packs de langue disponibles pour votre version de Windows.
+  - Installer de nouveaux packs de langue directement depuis l'application.
+  - Option pour inclure ou exclure les composants linguistiques optionnels (comme la reconnaissance vocale et l'écriture manuscrite).
+- **Dispositions de Clavier :**
+  - Afficher et définir la disposition de clavier par défaut pour n'importe quelle langue installée.
+- **Paramètres Régionaux :**
+  - Changer le fuseau horaire du système.
+  - Changer la région du système (Paramètres régionaux système).
+  - Changer le format régional de l'utilisateur (Culture).
+- **Apparence :**
+  - Basculer entre les thèmes Clair et Sombre de Windows pour les applications et le système.
+- **Personnalisation des Formats :**
+  - Personnaliser le format de date courte (ex: `yyyy-MM-dd`, `dd/MM/yyyy`).
+  - Personnaliser le format d'heure courte (12 heures vs 24 heures).
+  - Définir le premier jour de la semaine (dimanche, lundi, etc.).
+- **Avancé :**
+  - Option pour copier tous les paramètres sélectionnés vers l'écran d'accueil, les comptes système et/ou les nouveaux comptes utilisateurs.
 
-## Prérequis
+## Comment Utiliser
 
-- Windows 11
-- Python 3.x
-- Droits d'administrateur pour exécuter le script.
+Ce projet est conçu pour être compilé en un exécutable autonome (`.exe`).
 
-## Comment l'exécuter
+### Étape 1 : Compiler l'Application
 
-### Méthode Automatique (Recommandée)
+1.  Assurez-vous d'avoir Python installé sur votre machine de développement.
+2.  Téléchargez tous les fichiers de ce dépôt (`win_settings_changer.py`, `build.bat`, etc.).
+3.  Double-cliquez sur le script **`build.bat`**.
+4.  Ce script installera automatiquement les bibliothèques Python nécessaires (`pyinstaller`, `ttkbootstrap`) puis utilisera PyInstaller pour compiler l'application.
+5.  Une fois terminé, vous trouverez l'exécutable final dans un nouveau dossier `dist` : `dist\Windows Settings Changer.exe`.
 
-1.  Téléchargez le script `win_settings_changer.py`.
-2.  Faites un clic droit sur le fichier et sélectionnez **"Exécuter en tant qu'administrateur"**.
-3.  Si la bibliothèque requise `ttkbootstrap` n'est pas installée, le script vous demandera la permission de l'installer. Cliquez sur "Oui".
-4.  Le script installera alors la bibliothèque et redémarrera. La fenêtre principale de l'application apparaîtra.
+### Étape 2 : Lancer l'Application
 
-### Installation Manuelle
-
-Si l'installation automatique échoue, vous pouvez suivre ces étapes :
-
-1.  **Installer Python :** Si vous ne l'avez pas, téléchargez et installez Python depuis [python.org](https://www.python.org/downloads/). Assurez-vous de cocher la case **"Add Python to PATH"** lors de l'installation.
-2.  **Ouvrir une Invite de Commandes en tant qu'administrateur :**
-    *   Cliquez sur le menu Démarrer.
-    *   Tapez `cmd`.
-    *   Faites un clic droit sur "Invite de commandes" et sélectionnez **"Exécuter en tant qu'administrateur"**.
-3.  **Installer la bibliothèque requise :** Dans l'invite de commandes administrateur, tapez la commande suivante et appuyez sur Entrée :
-    ```
-    pip install ttkbootstrap
-    ```
-4.  **Exécuter le script :** Dans la même invite de commandes, naviguez jusqu'au répertoire où vous avez sauvegardé `win_settings_changer.py` et exécutez-le avec :
-    ```
-    python win_settings_changer.py
-    ```
+1.  Naviguez vers le répertoire contenant les fichiers du projet.
+2.  Double-cliquez sur le script **`run.bat`**.
+3.  Ce lanceur demandera les privilèges d'administrateur (qui sont nécessaires pour modifier les paramètres système) puis démarrera l'application `Windows Settings Changer.exe`.
+4.  Utilisez l'interface pour sélectionner les paramètres souhaités et cliquez sur "Apply Settings". Un redémarrage est nécessaire pour que certaines modifications prennent pleinement effet.

@@ -16,6 +16,7 @@ class WinSettingsChanger(tb.Window):
 
         # This will hold the data for our dropdowns
         self.languages = {} # From DisplayName to language code
+        self.keyboards = {} # From name to ID
         self.timezones = {} # From DisplayName to ID
         self.regions = self.get_common_cultures()
         self.formats = self.get_common_cultures()
@@ -31,25 +32,61 @@ class WinSettingsChanger(tb.Window):
         tb.Label(main_frame, text="Display Language:", font=("Helvetica", 10, "bold")).grid(row=0, column=0, sticky="w", pady=5)
         self.lang_combo = tb.Combobox(main_frame, state="readonly", width=40)
         self.lang_combo.grid(row=0, column=1, sticky="ew", padx=10)
+        self.lang_combo.bind("<<ComboboxSelected>>", self.update_keyboard_dropdown)
 
-        # --- Row 1: Time Zone ---
-        tb.Label(main_frame, text="Time Zone:", font=("Helvetica", 10, "bold")).grid(row=1, column=0, sticky="w", pady=5)
+        # --- Row 1: Keyboard Layout ---
+        tb.Label(main_frame, text="Keyboard Layout:", font=("Helvetica", 10, "bold")).grid(row=1, column=0, sticky="w", pady=5)
+        self.keyboard_combo = tb.Combobox(main_frame, state="readonly", width=40)
+        self.keyboard_combo.grid(row=1, column=1, sticky="ew", padx=10)
+
+        # --- Language Install Options ---
+        lang_opts_frame = tb.Labelframe(main_frame, text="Language Installation Options", padding=10)
+        lang_opts_frame.grid(row=2, column=0, columnspan=2, pady=(5, 10), sticky="ew")
+
+        self.install_optional_features = tk.BooleanVar(value=True)
+        tb.Checkbutton(lang_opts_frame, text="Install optional features (Speech, Handwriting, etc.)", variable=self.install_optional_features).pack(anchor="w")
+
+        # --- Row 3: Time Zone ---
+        tb.Label(main_frame, text="Time Zone:", font=("Helvetica", 10, "bold")).grid(row=3, column=0, sticky="w", pady=5)
         self.tz_combo = tb.Combobox(main_frame, state="readonly", width=40)
-        self.tz_combo.grid(row=1, column=1, sticky="ew", padx=10)
+        self.tz_combo.grid(row=3, column=1, sticky="ew", padx=10)
 
-        # --- Row 2: Region ---
-        tb.Label(main_frame, text="Region (System Locale):", font=("Helvetica", 10, "bold")).grid(row=2, column=0, sticky="w", pady=5)
+        # --- Row 4: Region ---
+        tb.Label(main_frame, text="Region (System Locale):", font=("Helvetica", 10, "bold")).grid(row=4, column=0, sticky="w", pady=5)
         self.region_combo = tb.Combobox(main_frame, state="readonly", width=40)
-        self.region_combo.grid(row=2, column=1, sticky="ew", padx=10)
+        self.region_combo.grid(row=4, column=1, sticky="ew", padx=10)
 
-        # --- Row 3: Regional Format ---
-        tb.Label(main_frame, text="Regional Format (Culture):", font=("Helvetica", 10, "bold")).grid(row=3, column=0, sticky="w", pady=5)
+        # --- Row 5: Regional Format ---
+        tb.Label(main_frame, text="Regional Format (Culture):", font=("Helvetica", 10, "bold")).grid(row=5, column=0, sticky="w", pady=5)
         self.format_combo = tb.Combobox(main_frame, state="readonly", width=40)
-        self.format_combo.grid(row=3, column=1, sticky="ew", padx=10)
+        self.format_combo.grid(row=5, column=1, sticky="ew", padx=10)
+
+        # --- Date & Time Formats ---
+        dt_frame = tb.Labelframe(main_frame, text="Date & Time Formats", padding=10)
+        dt_frame.grid(row=6, column=0, columnspan=2, pady=10, sticky="ew")
+
+        tb.Label(dt_frame, text="Short date:").grid(row=0, column=0, sticky="w", pady=2)
+        self.short_date_combo = tb.Combobox(dt_frame, values=["M/d/yyyy", "dd/MM/yyyy", "yyyy-MM-dd", "d/M/yy"])
+        self.short_date_combo.grid(row=0, column=1, sticky="ew", padx=5)
+
+        tb.Label(dt_frame, text="Short time:").grid(row=1, column=0, sticky="w", pady=2)
+        self.short_time_combo = tb.Combobox(dt_frame, values=["h:mm tt", "HH:mm", "H:mm"])
+        self.short_time_combo.grid(row=1, column=1, sticky="ew", padx=5)
+
+        tb.Label(dt_frame, text="First day of week:").grid(row=2, column=0, sticky="w", pady=2)
+        self.first_day_combo = tb.Combobox(dt_frame, state="readonly", values=["Sunday", "Monday", "Saturday"])
+        self.first_day_combo.grid(row=2, column=1, sticky="ew", padx=5)
+
+        # --- Separator and Theme ---
+        tb.Separator(main_frame, orient='horizontal').grid(row=7, columnspan=2, pady=10, sticky="ew")
+
+        tb.Label(main_frame, text="Windows Theme:", font=("Helvetica", 10, "bold")).grid(row=8, column=0, sticky="w", pady=5)
+        self.theme_combo = tb.Combobox(main_frame, state="readonly", values=["Light", "Dark"], width=40)
+        self.theme_combo.grid(row=8, column=1, sticky="ew", padx=10)
 
         # --- Advanced Options ---
         adv_frame = tb.Labelframe(main_frame, text="Advanced Copy Options", padding=15)
-        adv_frame.grid(row=4, column=0, columnspan=2, pady=20, sticky="ew")
+        adv_frame.grid(row=9, column=0, columnspan=2, pady=20, sticky="ew")
 
         self.copy_welcome = tk.BooleanVar()
         self.copy_new_user = tk.BooleanVar()
@@ -59,11 +96,11 @@ class WinSettingsChanger(tb.Window):
 
         # --- Apply Button ---
         self.apply_button = tb.Button(main_frame, text="Apply Settings", command=self.apply_settings, bootstyle="primary")
-        self.apply_button.grid(row=5, column=0, columnspan=2, pady=10)
+        self.apply_button.grid(row=10, column=0, columnspan=2, pady=10)
 
         # --- Status Area ---
         self.status_label = tb.Label(main_frame, text="Ready. Requires Administrator rights.", wraplength=550, justify=tk.LEFT)
-        self.status_label.grid(row=6, column=0, columnspan=2, pady=10, sticky="w")
+        self.status_label.grid(row=11, column=0, columnspan=2, pady=10, sticky="w")
 
     def run_powershell(self, command):
         """Executes a PowerShell command and returns the output, ensuring UTF-8 encoding."""
@@ -172,6 +209,81 @@ class WinSettingsChanger(tb.Window):
         if current_format in self.formats:
             self.format_combo.set(current_format)
 
+        # Initial population of keyboard dropdown
+        self.update_keyboard_dropdown()
+
+        # Get current theme
+        theme_cmd = "Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize' -Name AppsUseLightTheme -ErrorAction SilentlyContinue | Select-Object -ExpandProperty AppsUseLightTheme"
+        theme_output = self.run_powershell(theme_cmd)
+        if theme_output == "1":
+            self.theme_combo.set("Light")
+        elif theme_output == "0":
+            self.theme_combo.set("Dark")
+
+        # Get current date/time formats
+        reg_path = "'HKCU:\\Control Panel\\International'"
+        self.short_date_combo.set(self.run_powershell(f"Get-ItemProperty -Path {reg_path} -Name sShortDate -ErrorAction SilentlyContinue | Select-Object -ExpandProperty sShortDate"))
+        self.short_time_combo.set(self.run_powershell(f"Get-ItemProperty -Path {reg_path} -Name sShortTime -ErrorAction SilentlyContinue | Select-Object -ExpandProperty sShortTime"))
+
+        first_day_map = {"0": "Monday", "1": "Tuesday", "2": "Wednesday", "3": "Thursday", "4": "Friday", "5": "Saturday", "6": "Sunday"}
+        first_day_val = self.run_powershell(f"Get-ItemProperty -Path {reg_path} -Name iFirstDayOfWeek -ErrorAction SilentlyContinue | Select-Object -ExpandProperty iFirstDayOfWeek")
+        if first_day_val in first_day_map:
+            self.first_day_combo.set(first_day_map[first_day_val])
+
+
+    def update_keyboard_dropdown(self, event=None):
+        """Populate the keyboard dropdown based on the selected language."""
+        selected_lang_str = self.lang_combo.get()
+        if not selected_lang_str:
+            return
+
+        clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
+        if clean_display_name not in self.languages:
+            return
+
+        lang_code = self.languages[clean_display_name]
+        self.update_status(f"Loading keyboards for {lang_code}...")
+
+        # Get all possible keyboard layouts from the registry
+        all_keyboards_cmd = 'Get-ChildItem "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts" | ForEach-Object { $key = $_; $name = $key.GetValue("Layout Text"); $id = $key.Name.Split("\\")[-1]; @{ID=$id; Name=$name} } | ConvertTo-Json'
+        all_keyboards_output = self.run_powershell(all_keyboards_cmd)
+        all_keyboards = {}
+        if all_keyboards_output:
+            try:
+                k_data = json.loads(all_keyboards_output)
+                if not isinstance(k_data, list):
+                    k_data = [k_data]
+                all_keyboards = {item['Name']: item['ID'] for item in k_data}
+            except json.JSONDecodeError:
+                self.update_status("Error: Could not parse keyboard layouts.")
+
+        self.keyboards = all_keyboards
+        self.keyboard_combo['values'] = sorted(self.keyboards.keys())
+
+        # Get currently installed keyboards for the selected language to set the default
+        installed_keyboards_cmd = f"$lang = Get-WinUserLanguageList | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }}; if ($lang) {{ $lang.InputMethods | ForEach-Object {{ $_.Id }} | ConvertTo-Json }}"
+        installed_keyboards_output = self.run_powershell(installed_keyboards_cmd)
+
+        if installed_keyboards_output:
+            try:
+                installed_ids = json.loads(installed_keyboards_output)
+                if not isinstance(installed_ids, list):
+                    installed_ids = [installed_ids]
+
+                # The first keyboard in the list is the default
+                default_keyboard_id = installed_ids[0].split(":")[-1] # Format is lang:keyboard_id
+
+                for name, k_id in self.keyboards.items():
+                    if k_id.lower() == default_keyboard_id.lower():
+                        self.keyboard_combo.set(name)
+                        break
+            except (json.JSONDecodeError, IndexError):
+                # If parsing fails or list is empty, just clear selection
+                self.keyboard_combo.set("")
+        else:
+            self.keyboard_combo.set("")
+
+        self.update_status("Ready.")
 
     def get_common_cultures(self):
         """Returns a hardcoded list of common cultures for region/format."""
@@ -258,7 +370,8 @@ class WinSettingsChanger(tb.Window):
 
                 if not is_installed:
                     self.update_status(f"Installing language: {clean_display_name}... This may take several minutes.")
-                    install_command = f"Install-Language {lang_code}"
+                    exclude_flag = "" if self.install_optional_features.get() else "-ExcludeFeatures"
+                    install_command = f"Install-Language {lang_code} {exclude_flag}"
                     install_output = self.run_powershell(install_command)
                     if install_output is None:
                         messagebox.showerror("Error", f"Failed to install language pack: {lang_code}")
@@ -283,13 +396,79 @@ class WinSettingsChanger(tb.Window):
         if selected_region:
             commands.append(f"Set-WinSystemLocale '{selected_region}'")
 
-        # Execute commands
+        # --- Keyboard Settings ---
+        selected_keyboard_name = self.keyboard_combo.get()
+        if selected_lang_str and selected_keyboard_name:
+            clean_display_name = selected_lang_str.replace(" (installed)", "").strip()
+            lang_code = self.languages.get(clean_display_name)
+            keyboard_id = self.keyboards.get(selected_keyboard_name)
+
+            if lang_code and keyboard_id:
+                # This is a complex operation, so we build a small script.
+                # It gets the current list, finds the language, clears its keyboards,
+                # adds the new one, and then sets the whole list back.
+                # This ensures the new keyboard is the default.
+                keyboard_script = f"""
+                    $list = Get-WinUserLanguageList
+                    $lang = $list | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }}
+                    if ($lang) {{
+                        $newKeyboard = '{lang_code}:{keyboard_id}'
+                        # To make it the default, we clear and add it first.
+                        $currentKeyboards = $lang.InputMethods
+                        $newKeyboardList = New-Object System.Collections.Generic.List[string]
+                        $newKeyboardList.Add($newKeyboard)
+                        foreach ($kb in $currentKeyboards) {{
+                            if ($kb.Id -ne $newKeyboard) {{
+                                $newKeyboardList.Add($kb.Id)
+                            }}
+                        }}
+                        $lang.InputMethods.Clear()
+                        $newKeyboardList | ForEach-Object {{ $lang.InputMethods.Add($_) }}
+                        Set-WinUserLanguageList -LanguageList $list -Force
+                    }}
+                """
+                self.update_status(f"Setting keyboard for {lang_code}...")
+                output = self.run_powershell(keyboard_script)
+                if output is None:
+                    messagebox.showerror("Error", "Failed to set keyboard layout.")
+                    return
+
+        # --- Date & Time Format Settings ---
+        dt_reg_path = "'HKCU:\\Control Panel\\International'"
+
+        short_date = self.short_date_combo.get()
+        if short_date:
+            commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortDate -Value '{short_date}'")
+
+        short_time = self.short_time_combo.get()
+        if short_time:
+            commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name sShortTime -Value '{short_time}'")
+
+        first_day = self.first_day_combo.get()
+        if first_day:
+            day_map = {"Monday": "0", "Tuesday": "1", "Wednesday": "2", "Thursday": "3", "Friday": "4", "Saturday": "5", "Sunday": "6"}
+            if first_day in day_map:
+                commands.append(f"Set-ItemProperty -Path {dt_reg_path} -Name iFirstDayOfWeek -Value '{day_map[first_day]}'")
+
+        # --- Theme Settings ---
+        selected_theme = self.theme_combo.get()
+        if selected_theme:
+            theme_value = 1 if selected_theme == "Light" else 0
+            theme_path = "'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'"
+            # Ensure the registry path exists before trying to set properties
+            commands.insert(0, f"if (!(Test-Path {theme_path})) {{ New-Item -Path {theme_path} -Force }}")
+            commands.append(f"Set-ItemProperty -Path {theme_path} -Name AppsUseLightTheme -Value {theme_value}")
+            commands.append(f"Set-ItemProperty -Path {theme_path} -Name SystemUsesLightTheme -Value {theme_value}")
+
+        # Execute other commands
         for command in commands:
             self.update_status(f"Executing: {command}")
             output = self.run_powershell(command)
             if output is None: # An error occurred
-                messagebox.showerror("Error", f"Failed to execute: {command}")
-                return # Stop processing
+                # Don't show an error for the Test-Path/New-Item command if it fails, it's just a precaution
+                if "New-Item" not in command:
+                    messagebox.showerror("Error", f"Failed to execute: {command}")
+                    return # Stop processing
 
         # 5. Copy settings if checked
         copy_welcome_val = self.copy_welcome.get()
