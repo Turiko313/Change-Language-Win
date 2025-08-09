@@ -12,6 +12,18 @@ pyinstaller "Windows Settings Changer.spec"
 
 echo.
 echo =======================================================
-echo Build complete. The .exe can be found in the 'dist' folder.
+echo Cleaning up build files...
+echo =======================================================
+REM Move the executable to the root directory
+move "dist\Windows Settings Changer.exe" "Windows Settings Changer.exe"
+
+REM Remove temporary directories and files
+rmdir /s /q build
+rmdir /s /q dist
+del "Windows Settings Changer.spec"
+
+echo.
+echo =======================================================
+echo Build complete. "Windows Settings Changer.exe" is now in the root folder.
 echo =======================================================
 pause
