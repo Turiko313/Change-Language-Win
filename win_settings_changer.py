@@ -66,13 +66,21 @@ class WinSettingsChanger(tb.Window):
         self.status_label.grid(row=6, column=0, columnspan=2, pady=10, sticky="w")
 
     def run_powershell(self, command):
-        """Executes a PowerShell command and returns the output."""
+        """Executes a PowerShell command and returns the output, ensuring UTF-8 encoding."""
         try:
-            # Use shell=True for simplicity, but be cautious with user-provided input
-            # In this case, we construct all commands, so it's safer.
-            # Using 'powershell.exe' is important for Windows compatibility.
-            full_command = f"powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"{command}\""
-            result = subprocess.run(full_command, capture_output=True, text=True, check=True, encoding='utf-8')
+            # Force PowerShell to use UTF-8 for its output.
+            # This is crucial for handling non-English characters correctly.
+            ps_command = f"$OutputEncoding = [System.Text.Encoding]::UTF8; {command}"
+            full_command = f"powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"{ps_command}\""
+
+            result = subprocess.run(
+                full_command,
+                capture_output=True,
+                text=True,
+                check=True,
+                encoding='utf-8',
+                errors='ignore' # Ignore rare decoding errors that might still slip through
+            )
             return result.stdout.strip()
         except subprocess.CalledProcessError as e:
             error_message = f"PowerShell Error: {e.stderr.strip()}"
@@ -80,6 +88,10 @@ class WinSettingsChanger(tb.Window):
             return None
         except FileNotFoundError:
             self.update_status("Error: 'powershell.exe' not found. This script must be run on Windows.")
+            return None
+        except Exception as e:
+            # Catch any other unexpected errors
+            self.update_status(f"An unexpected error occurred: {e}")
             return None
 
     def populate_dropdowns(self):
