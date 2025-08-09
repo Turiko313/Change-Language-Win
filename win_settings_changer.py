@@ -247,30 +247,17 @@ class WinSettingsChanger(tb.Window):
         lang_code = self.languages[clean_display_name]
         self.update_status(f"Loading keyboards for {lang_code}...")
 
-        all_keyboards_cmd = 'Get-ChildItem "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts" | ForEach-Object { $key = $_; $name = $key.GetValue("Layout Text"); $id = $key.Name.Split("\\")[-1]; @{ID=$id; Name=$name} } | ConvertTo-Json'
-        all_keyboards_output = self.run_powershell(all_keyboards_cmd)
-        all_keyboards = {}
-        if all_keyboards_output:
-            try:
-                k_data = json.loads(all_keyboards_output)
-                if not isinstance(k_data, list):
-                    k_data = [k_data]
-                # Filter out any entries that didn't have a name
-                all_keyboards = {item['Name']: item['ID'] for item in k_data if item.get('Name')}
-            except json.JSONDecodeError:
-                self.update_status("Error: Could not parse keyboard layouts.")
-
+        # Use a reliable hardcoded list of keyboards instead of a registry query
+        all_keyboards = self.get_available_keyboards()
         if not all_keyboards:
-            self.update_status(f"Error: Could not load any keyboard layouts from the registry.")
+            self.update_status(f"Error: No keyboard layouts are defined in the application.")
             return
 
         self.keyboards = all_keyboards
         sorted_keyboard_names = sorted(self.keyboards.keys())
         self.keyboard_combo['values'] = sorted_keyboard_names
 
-        # Flag to see if we found a default
         default_found = False
-
         installed_keyboards_cmd = f"$lang = Get-WinUserLanguageList | Where-Object {{ $_.LanguageTag -eq '{lang_code}' }}; if ($lang) {{ $lang.InputMethods | ForEach-Object {{ $_.Id }} | ConvertTo-Json }}"
         installed_keyboards_output = self.run_powershell(installed_keyboards_cmd)
 
@@ -288,9 +275,8 @@ class WinSettingsChanger(tb.Window):
                             default_found = True
                             break
             except (json.JSONDecodeError, IndexError):
-                pass # Ignore errors here, we will set a default below if not found
+                pass
 
-        # If we still haven't set a default, but we have keyboards, set to the first one
         if not default_found and sorted_keyboard_names:
             self.keyboard_combo.set(sorted_keyboard_names[0])
 
@@ -363,6 +349,53 @@ class WinSettingsChanger(tb.Window):
             "Urdu (Pakistan)": "ur-PK", "Uyghur (People's Republic of China)": "ug-CN",
             "Uzbek (Latin, Uzbekistan)": "uz-Latn-UZ", "Valencian (Spain)": "ca-ES-valencia",
             "Welsh (United Kingdom)": "cy-GB"
+        }
+
+    def get_available_keyboards(self):
+        """Returns a hardcoded dictionary of keyboard layouts."""
+        return {
+            'Albanian': '0000041c', 'Arabic (101)': '00000401', 'Arabic (102)': '00010401',
+            'Armenian Eastern (Legacy)': '0000042b', 'Assamese - INSCRIPT': '0000044d',
+            'Azerbaijani (Standard)': '0001042c', 'Azerbaijani Cyrillic': '0000082c',
+            'Bangla': '00000445', 'Bangla - INSCRIPT (Legacy)': '00010445',
+            'Bashkir': '0000046d', 'Belarusian': '00000423', 'Belgian (Comma)': '0001080c',
+            'Belgian French': '0000080c', 'Bosnian (Cyrillic)': '0000201a',
+            'Bulgarian': '00030402', 'Bulgarian (Latin)': '00010402',
+            'Canadian French': '00001009', 'Canadian Multilingual Standard': '00011009',
+            'Central Kurdish': '00000492', 'Cherokee Nation': '0000045c',
+            'Chinese (Simplified) - US': '00000804', 'Chinese (Traditional) - US': '00000404',
+            'Czech': '00000405', 'Czech (QWERTY)': '00010405', 'Danish': '00000406',
+            'Devanagari - INSCRIPT': '00000439', 'Dutch': '00000413',
+            'English (India)': '00004009', 'Estonian': '00000425', 'Faeroese': '00000438',
+            'Finnish': '0000040b', 'French': '0000040c', 'Georgian (Legacy)': '00000437',
+            'German': '00000407', 'Greek': '00000408', 'Greek (220)': '00010408',
+            'Greenlandic': '0000046f', 'Gujarati': '00000447', 'Hausa': '00000468',
+            'Hebrew': '0000040d', 'Hindi Traditional': '00010439', 'Hungarian': '0000040e',
+            'Icelandic': '0000040f', 'Igbo': '00000470', 'Inuktitut - Latin': '0000085d',
+            'Irish': '00001809', 'Italian': '00000410', 'Italian (142)': '00010410',
+            'Japanese': '00000411', 'Kannada': '0000044b', 'Kazakh': '0000043f',
+            'Khmer': '00000453', 'Korean': '00000412', 'Kyrgyz Cyrillic': '00000440',
+            'Lao': '00000454', 'Latin American': '0000080a', 'Latvian': '00000426',
+            'Lithuanian': '00010427', 'Luxembourgish': '0000046e', 'Macedonian': '0000042f',
+            'Malayalam': '0000044c', 'Maltese 47-Key': '0000043a', 'Maori': '00000481',
+            'Marathi': '0000044e', 'Mongolian Cyrillic': '00000450', 'Nepali': '00000461',
+            'Norwegian': '00000414', 'Odia': '00000448', 'Pashto (Afghanistan)': '00000463',
+            'Persian': '00000429', 'Polish (214)': '00010415', 'Polish (Programmers)': '00000415',
+            'Portuguese': '00000816', 'Portuguese (Brazil ABNT)': '00000416',
+            'Punjabi': '00000446', 'Romanian (Legacy)': '00000418',
+            'Russian': '00000419', 'Sakha': '00000485', 'Scottish Gaelic': '00011809',
+            'Serbian (Cyrillic)': '00000c1a', 'Serbian (Latin)': '0000081a',
+            'Sesotho sa Leboa': '0000046c', 'Setswana': '00000432', 'Sinhala': '0000045b',
+            'Slovak': '0000041b', 'Slovenian': '00000424', 'Sorbian Extended': '0001042e',
+            'Spanish': '0000040a', 'Standard': '0000041a', 'Swedish': '0000041d',
+            'Swiss French': '0000100c', 'Swiss German': '00000807', 'Syriac': '0000045a',
+            'Tajik': '00000428', 'Tamil': '00000449', 'Tatar': '00010444',
+            'Telugu': '0000044a', 'Thai Kedmanee': '0000041e', 'Tibetan (PRC)': '00000451',
+            'Turkish F': '0001041f', 'Turkish Q': '0000041f', 'Turkmen': '00000442',
+            'US': '00000409', 'Ukrainian': '00000422', 'United Kingdom': '00000809',
+            'United States-Dvorak': '00010409', 'United States-International': '00020409',
+            'Urdu': '00000420', 'Uyghur': '00010480', 'Uzbek Cyrillic': '00000843',
+            'Vietnamese': '0000042a', 'Wolof': '00000488', 'Yoruba': '0000046a'
         }
 
     def apply_settings(self):

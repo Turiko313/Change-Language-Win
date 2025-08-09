@@ -30,22 +30,21 @@ The application is distributed as a standalone `.exe` file created with PyInstal
 
 ## How to Use
 
-This project is designed to be built into a standalone executable (`.exe`).
+The process is in two simple steps: Build and Run.
 
 ### Step 1: Build the Application
 
-1.  Make sure you have Python installed on your development machine.
+1.  Make sure you have Python installed on your development machine to run the build script.
 2.  Download all the files from this repository (`win_settings_changer.py`, `build.bat`, etc.).
 3.  Double-click the **`build.bat`** script.
-4.  This script will automatically install the necessary Python libraries (`pyinstaller`, `ttkbootstrap`) and then use PyInstaller to compile the application.
-5.  When it's finished, you will find the final executable in a new `dist` folder: `dist\Windows Settings Changer.exe`.
+4.  This script will automatically install the necessary Python libraries and compile the application.
+5.  When it's finished, it will move the final executable, **`Windows Settings Changer.exe`**, to the current folder and delete all temporary build files.
 
 ### Step 2: Run the Application
 
-1.  Navigate to the directory containing the project files.
-2.  Double-click the **`run.bat`** script.
-3.  This launcher will request administrator privileges (which are required to change system settings) and then start the `Windows Settings Changer.exe` application.
-4.  Use the interface to select your desired settings and click "Apply Settings". A restart is required for some changes to take full effect.
+1.  Simply double-click the generated **`Windows Settings Changer.exe`** file.
+2.  The application will automatically request the administrator privileges it needs to run.
+3.  Use the interface to select your desired settings and click "Apply Settings". A restart is required for some changes to take full effect.
 
 ---
 ---
@@ -82,19 +81,18 @@ L'application est distribuée sous la forme d'un fichier `.exe` autonome créé 
 
 ## Comment Utiliser
 
-Ce projet est conçu pour être compilé en un exécutable autonome (`.exe`).
+Le processus se déroule en deux étapes simples : Compiler et Lancer.
 
 ### Étape 1 : Compiler l'Application
 
-1.  Assurez-vous d'avoir Python installé sur votre machine de développement.
+1.  Assurez-vous d'avoir Python installé sur votre machine de développement pour pouvoir exécuter le script de compilation.
 2.  Téléchargez tous les fichiers de ce dépôt (`win_settings_changer.py`, `build.bat`, etc.).
 3.  Double-cliquez sur le script **`build.bat`**.
-4.  Ce script installera automatiquement les bibliothèques Python nécessaires (`pyinstaller`, `ttkbootstrap`) puis utilisera PyInstaller pour compiler l'application.
-5.  Une fois terminé, vous trouverez l'exécutable final dans un nouveau dossier `dist` : `dist\Windows Settings Changer.exe`.
+4.  Ce script installera automatiquement les bibliothèques Python nécessaires et compilera l'application.
+5.  Une fois terminé, il déplacera l'exécutable final, **`Windows Settings Changer.exe`**, dans le dossier actuel et supprimera tous les fichiers de compilation temporaires.
 
 ### Étape 2 : Lancer l'Application
 
-1.  Naviguez vers le répertoire contenant les fichiers du projet.
-2.  Double-cliquez sur le script **`run.bat`**.
-3.  Ce lanceur demandera les privilèges d'administrateur (qui sont nécessaires pour modifier les paramètres système) puis démarrera l'application `Windows Settings Changer.exe`.
-4.  Utilisez l'interface pour sélectionner les paramètres souhaités et cliquez sur "Apply Settings". Un redémarrage est nécessaire pour que certaines modifications prennent pleinement effet.
+1.  Double-cliquez simplement sur le fichier **`Windows Settings Changer.exe`** qui a été généré.
+2.  L'application demandera automatiquement les privilèges d'administrateur dont elle a besoin pour fonctionner.
+3.  Utilisez l'interface pour sélectionner les paramètres souhaités et cliquez sur "Apply Settings". Un redémarrage est nécessaire pour que certaines modifications prennent pleinement effet.
