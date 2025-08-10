@@ -100,8 +100,14 @@ class WinSettingsChanger(tb.Window):
         final_opts_frame = tb.Frame(main_frame)
         final_opts_frame.grid(row=10, column=0, columnspan=2, pady=10, sticky="ew")
 
+        checkbox_opts_frame = tb.Frame(final_opts_frame)
+        checkbox_opts_frame.pack(side="left")
+
         self.shutdown_var = tk.BooleanVar()
-        tb.Checkbutton(final_opts_frame, text="Shutdown PC after applying settings", variable=self.shutdown_var).pack(side="left")
+        tb.Checkbutton(checkbox_opts_frame, text="Arrêt automatique après application des paramètres", variable=self.shutdown_var).pack(anchor="w")
+
+        self.reboot_var = tk.BooleanVar()
+        tb.Checkbutton(checkbox_opts_frame, text="Reboot Automatique", variable=self.reboot_var).pack(anchor="w")
 
         self.apply_button = tb.Button(final_opts_frame, text="Apply Settings", command=self.apply_settings, bootstyle="primary")
         self.apply_button.pack(side="right")
@@ -545,8 +551,10 @@ class WinSettingsChanger(tb.Window):
         self.apply_button.config(state="normal")
         if success:
             self.update_status("Settings applied successfully! A restart is required for all changes to take effect.")
-            messagebox.showinfo("Success", "Settings applied successfully!\nA restart is required for all changes to take effect.")
-            if self.shutdown_var.get():
+            if self.reboot_var.get():
+                self.update_status("Rebooting now...")
+                os.system("shutdown /r /t 1")
+            elif self.shutdown_var.get():
                 self.update_status("Shutting down now...")
                 os.system("shutdown /s /t 1")
         else:
