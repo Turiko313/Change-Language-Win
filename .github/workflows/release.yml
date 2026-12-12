@@ -1,0 +1,42 @@
+name: Publication Windows
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compiler et vérifier le programme
+        shell: powershell
+        run: |
+          .\build.bat
+          if ($LASTEXITCODE) { throw 'Compilation failed' }
+          Rename-Item 'Windows Settings Changer.exe' WindowsSettingsChanger.exe
+          $exe = Get-Item .\WindowsSettingsChanger.exe
+          if ("v$($exe.VersionInfo.ProductVersion)" -ne $env:GITHUB_REF_NAME) {
+            throw 'Tag and executable version differ'
+          }
+          $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe.FullName))
+          $reader = [IO.StreamReader]::new($assembly.GetManifestResourceStream('Settings'))
+          $source = $reader.ReadToEnd()
+          $reader.Dispose()
+          if (!$source -or $source -cne (Get-Content Settings.ps1 -Raw)) {
+            throw 'Invalid embedded script'
+          }
+          $null = [scriptblock]::Create($source)
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          "$hash  $($exe.Name)" | Set-Content SHA256SUMS.txt -Encoding Ascii
+      - name: Publier sur GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME WindowsSettingsChanger.exe SHA256SUMS.txt --verify-tag --title "Windows Settings Changer $env:GITHUB_REF_NAME" --notes "Windows 11 64 bits. Téléchargez WindowsSettingsChanger.exe et lancez-le directement. Le diagnostic initial est en lecture seule. Après confirmation, le profil France remplace les langues et claviers du compte par le français et un clavier AZERTY unique, puis masque le sélecteur."

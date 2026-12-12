@@ -1,10 +1,12 @@
-# Windows Settings Changer
+# Windows Settings Changer · v1.0.0
 
-Application portable pour Windows 11 64 bits avec les commandes de gestion des langues. Aucun Python, pip ou module tiers à installer.
+**[Télécharger l’exécutable portable pour Windows 11](https://github.com/Turiko313/Change-Language-Win/releases/latest/download/WindowsSettingsChanger.exe)** · [Toutes les versions](https://github.com/Turiko313/Change-Language-Win/releases)
+
+L’application configure Windows 11 64 bits en français et vérifie 18 paramètres du profil France. Elle utilise les composants intégrés à Windows. Aucun logiciel supplémentaire à installer.
 
 ## Utilisation
 
-1. Extrayez le dépôt et ouvrez **WindowsSettingsChanger.bat**. Pour obtenir un fichier portable unique, lancez **build.bat** une fois puis copiez uniquement **Windows Settings Changer.exe**. La compilation utilise le compilateur .NET Framework de Windows.
+1. Téléchargez puis ouvrez **WindowsSettingsChanger.exe**. Vous pouvez vérifier son empreinte avec `Get-FileHash .\WindowsSettingsChanger.exe -Algorithm SHA256` dans PowerShell et la comparer à celle du fichier [SHA256SUMS.txt](https://github.com/Turiko313/Change-Language-Win/releases/latest/download/SHA256SUMS.txt).
 2. Acceptez la demande administrateur avec le compte à configurer. Si vous fournissez les identifiants d’un autre compte, les réglages personnels viseront cet autre compte.
 3. Consultez le diagnostic automatique. **Vérifier** relit les paramètres sans les modifier. **Rétablir le profil France** réinitialise les choix dans la fenêtre.
 4. Cliquez sur **Appliquer et vérifier**, puis confirmez. Redémarrez et relancez le diagnostic pour contrôler la session active.
@@ -22,6 +24,12 @@ Le thème reste inchangé par défaut. La copie des paramètres internationaux v
 - Si le pack manque, Windows Update doit pouvoir le télécharger. Les fonctions facultatives sont proposées lors de cette installation. La disponibilité des langues dépend de l’édition de Windows et des stratégies de l’organisation.
 - Les contrôles comparent la configuration au profil sélectionné. Ils ne couvrent pas les traductions des applications tierces, les futurs comptes ni les paramètres propres aux autres utilisateurs.
 - Une erreur interrompt le traitement sans annuler les modifications déjà effectuées. Vérifiez à nouveau les paramètres avant de réessayer.
+
+## Compilation et publication
+
+Depuis les sources extraites, ouvrez **WindowsSettingsChanger.bat** pour lancer le script ou **build.bat** pour produire **Windows Settings Changer.exe** avec le compilateur .NET Framework intégré.
+
+Pour publier une version, mettez à jour les numéros dans `Launcher.cs` et ce README sur `main`, puis poussez le tag correspondant au format `vX.Y.Z`. GitHub Actions compile sous Windows, contrôle la version et le script intégré, calcule le SHA-256 et publie les deux fichiers dans GitHub Releases.
 
 ## Vérification sans modification
 
