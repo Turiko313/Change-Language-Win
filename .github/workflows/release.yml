@@ -1,5 +1,11 @@
 name: Publication Windows
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existant à compiler (vX.Y.Z)
+        required: true
+        type: string
   push:
     tags: ['v*.*.*']
 
@@ -9,10 +15,13 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - name: Compiler et vérifier le programme
         shell: powershell
@@ -21,7 +30,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Compilation failed' }
           Rename-Item 'Windows Settings Changer.exe' WindowsSettingsChanger.exe
           $exe = Get-Item .\WindowsSettingsChanger.exe
-          if ("v$($exe.VersionInfo.ProductVersion)" -ne $env:GITHUB_REF_NAME) {
+          if ("v$($exe.VersionInfo.ProductVersion)" -ne $env:RELEASE_TAG) {
             throw 'Tag and executable version differ'
           }
           $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe.FullName))
@@ -39,4 +48,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME WindowsSettingsChanger.exe SHA256SUMS.txt --verify-tag --title "Windows Settings Changer $env:GITHUB_REF_NAME" --notes "Windows 11 64 bits. Téléchargez WindowsSettingsChanger.exe et lancez-le directement. Le diagnostic initial est en lecture seule. Après confirmation, le profil France remplace les langues et claviers du compte par le français et un clavier AZERTY unique, puis masque le sélecteur."
+          gh release create $env:RELEASE_TAG WindowsSettingsChanger.exe SHA256SUMS.txt --verify-tag --title "Windows Settings Changer $env:RELEASE_TAG" --notes "Windows 11 64 bits. Téléchargez WindowsSettingsChanger.exe et lancez-le directement. Le diagnostic initial est en lecture seule. Après confirmation, le profil France remplace les langues et claviers du compte par le français et un clavier AZERTY unique, puis masque le sélecteur."
