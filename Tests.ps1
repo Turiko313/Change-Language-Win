@@ -41,3 +41,15 @@ if (!$state.Installed -or !$state.Copy -or !$state.Legacy -or $state.Writes.Show
     throw ($lines -join [Environment]::NewLine)
 }
 'OK - application simulée'
+
+# All writes are handled by the mocks above.
+function Install-Language { throw 'Unexpected reinstallation' }
+foreach ($iteration in 1..5) {
+    $null = & $worker $fr $true
+    if ($state.List.Count -ne 1 -or $state.Tip -ne '040C:0000040C' -or
+        ($state.List[0].InputMethodTips -join ',') -ne $state.Tip -or
+        $state.Writes.ShowStatus -ne 3 -or !$state.Legacy) {
+        throw "Unstable keyboard configuration on iteration $iteration"
+    }
+}
+'OK - repeated simulated configuration'
